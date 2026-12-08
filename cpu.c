@@ -1,6 +1,12 @@
 #include <stdio.h>
 
 #include "cpu.h"
+#include "memory.h"
+
+void cpuInit(CPU* cpu, Memory* mem) {
+    
+    cpu->mem = mem;
+}
 
 int main() {
     CPU cpu = {0};

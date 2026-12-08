@@ -18,16 +18,24 @@
 #define FLAG_H 0x20
 #define FLAG_C 0x10
 
+struct Memory;
 
 typedef struct CPU{
     REG_PAIR(a, f, af); 
     REG_PAIR(b, c, bc);  
     REG_PAIR(d, e, de);  
     REG_PAIR(h, l, hl);  
+
     uint16_t sp;      
-    uint16_t pc;        
+    uint16_t pc;      
+    
+    Memory* mem;
+    
 } CPU;
 
+void cpuInit(CPU* cpu, Memory* mem);
+
+void emeulateCylce(CPU* cpu);
 
 
 #endif
