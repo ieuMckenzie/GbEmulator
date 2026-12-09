@@ -35,7 +35,7 @@ typedef struct CPU{
 
 void cpuInit(CPU* cpu, struct Memory* mem);
 
-void emulateCycle(CPU* cpu);
+int emulateCycle(CPU* cpu);
 
 
 #endif

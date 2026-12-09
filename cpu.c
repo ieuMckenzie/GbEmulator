@@ -39,7 +39,7 @@ static uint16_t fetch16(CPU* c) {
     return (uint16_t)(hi << 8) | lo;
 }
 
-void emulateCycle(CPU* cpu) {
+int emulateCycle(CPU* cpu) {
 #ifdef GB_DOCTOR
     logState(cpu);                  // log BEFORE executing, as the reference log does
 #endif
@@ -50,15 +50,24 @@ void emulateCycle(CPU* cpu) {
 
 
     switch (op) {
-        case 0x00: break;
-        case 0xC3: cpu->pc = fetch16(cpu); break;
+        case 0x00: return 4;
+        case 0xC3: { cpu->pc = fetch16(cpu); break; }
         
+        // ld r16 n16
+        case 0x01: { cpu->bc = fetch16(cpu); return 12;}
+        case 0x11: { cpu->de = fetch16(cpu); return 12;}
+        case 0x21: { cpu->hl = fetch16(cpu); return 12;}
+        case 0x31: { cpu->sp = fetch16(cpu); return 12;}
+        
+        // ld r8 e8
+        case 0x47: { cpu->b = cpu->a; return 4;}
+
     default:
         fprintf(stderr, "unimplemented opcode 0x%02X at PC=%04X\n",
                 op, (uint16_t)(cpu->pc - 1));
         exit(1);
     }
-
+    return -1;
 }
 
 
