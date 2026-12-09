@@ -29,13 +29,13 @@ typedef struct CPU{
     uint16_t sp;      
     uint16_t pc;      
     
-    Memory* mem;
+    struct Memory* mem;
     
 } CPU;
 
-void cpuInit(CPU* cpu, Memory* mem);
+void cpuInit(CPU* cpu, struct Memory* mem);
 
-void emeulateCylce(CPU* cpu);
+void emulateCycle(CPU* cpu);
 
 
 #endif

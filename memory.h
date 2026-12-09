@@ -19,7 +19,8 @@ typedef struct Memory {
 
 void memInit(Memory* mem);
 bool loadRom(Memory* mem, const char* path);
-
+uint8_t memRead(Memory* mem, uint16_t addr);
+void memWrite(Memory* mem, uint16_t addr, uint8_t value);
 
 
 #endif
