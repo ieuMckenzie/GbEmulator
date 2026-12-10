@@ -1,3 +1,5 @@
+#include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "cpu.h"
@@ -26,7 +28,21 @@ void cpuInit(CPU* cpu, Memory* mem) {
     cpu->hl = 0x014D;
     cpu->sp = 0xFFFE;
     cpu->pc = 0x0100;
+
+    cpu->IME = false;
+
     cpu->mem = mem;
+}
+
+void setFlag(CPU* cpu, uint8_t flag, bool set) {
+    if (set) {
+        cpu->f |= flag;
+    }
+    else cpu->f &= ~flag;
+}
+
+bool getFlag(CPU* cpu, uint8_t flag) {
+    return (cpu->f & flag) != 0;
 }
 
 static uint8_t fetch8(CPU* c) {
@@ -39,9 +55,35 @@ static uint16_t fetch16(CPU* c) {
     return (uint16_t)(hi << 8) | lo;
 }
 
+static uint8_t read(CPU* cpu, uint16_t adder) {
+    return memRead(cpu->mem, adder);
+}
+
+
+static void write(CPU* cpu, uint16_t adder, uint8_t val) {
+    memWrite(cpu->mem, adder, val);
+}
+
+static uint8_t inc8(CPU* cpu, uint8_t value) {
+    setFlag(cpu, FLAG_H, (value & 0xF) == 0xF);
+    value++;
+    setFlag(cpu, FLAG_Z, value==0);
+    setFlag(cpu, FLAG_N, false);
+    return value;
+}
+
+static uint8_t dec8(CPU *cpu, uint8_t value) {
+    setFlag(cpu, FLAG_H, (value & 0xF) == 0);
+    value--;
+    setFlag(cpu, FLAG_Z, value == 0);
+    setFlag(cpu, FLAG_N, true);
+    return value;
+}
+
+
 int emulateCycle(CPU* cpu) {
 #ifdef GB_DOCTOR
-    logState(cpu);                  // log BEFORE executing, as the reference log does
+    logState(cpu);                  // log BEFORE executing
 #endif
 
     // get op code
@@ -52,16 +94,47 @@ int emulateCycle(CPU* cpu) {
     switch (op) {
         case 0x00: return 4;
         case 0xC3: { cpu->pc = fetch16(cpu); break; }
+
+        //ld r8 n8
+        case 0x0E: { cpu->c = fetch8(cpu); return 8; }
         
         // ld r16 n16
-        case 0x01: { cpu->bc = fetch16(cpu); return 12;}
-        case 0x11: { cpu->de = fetch16(cpu); return 12;}
-        case 0x21: { cpu->hl = fetch16(cpu); return 12;}
-        case 0x31: { cpu->sp = fetch16(cpu); return 12;}
+        case 0x01: { cpu->bc = fetch16(cpu); return 12; }
+        case 0x11: { cpu->de = fetch16(cpu); return 12; }
+        case 0x21: { cpu->hl = fetch16(cpu); return 12; }
+        case 0x31: { cpu->sp = fetch16(cpu); return 12; }
         
         // ld r8 e8
-        case 0x47: { cpu->b = cpu->a; return 4;}
+        case 0x47: { cpu->b = cpu->a; return 4; }
+        case 0x78: { cpu->a = cpu->b; return 4; }
 
+
+        case 0x2A: { cpu->a = read(cpu, cpu->hl); cpu->hl++; return 8; }
+        
+        // ld r16 a
+        case 0x12: { write(cpu, cpu->de, cpu->a); return 4; }
+        
+        // INC r8
+        case 0x14: { cpu->d = inc8(cpu, cpu->d); return 4;}
+        case 0x1C: { cpu->e = inc8(cpu, cpu->e); return 4; } 
+
+        // nz e8: nz == execute if z is not set
+        case 0x20: { 
+            int8_t offset = fetch8(cpu);
+            if(!getFlag(cpu, FLAG_Z)){
+                cpu->pc += offset;
+                return 12;
+            }
+            return 8;
+        }
+
+
+        // dec8
+        case 0x0D: { cpu->c = dec8(cpu, cpu->c); return 4;}
+
+        // CLEAR IME
+        case 0xF3: { cpu->IME = false; return 4; }
+        
     default:
         fprintf(stderr, "unimplemented opcode 0x%02X at PC=%04X\n",
                 op, (uint16_t)(cpu->pc - 1));

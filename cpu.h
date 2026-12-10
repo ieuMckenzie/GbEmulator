@@ -29,6 +29,8 @@ typedef struct CPU{
     uint16_t sp;      
     uint16_t pc;      
     
+    bool IME;
+
     struct Memory* mem;
     
 } CPU;
