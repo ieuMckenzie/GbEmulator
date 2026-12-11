@@ -104,6 +104,23 @@ static uint16_t pop16(CPU* cpu) {
 
 
 
+static void sub8(CPU* cpu, uint8_t val) {
+    setFlag(cpu, FLAG_H, (cpu->a & 0xF) < (val & 0xF));
+    setFlag(cpu, FLAG_C, cpu->a < val);
+    cpu->a = cpu->a - val;
+
+    setFlag(cpu, FLAG_N, true);
+    setFlag(cpu, FLAG_Z, cpu->a == 0);
+}
+
+
+static void cmp8(CPU* cpu, uint8_t val) {
+    uint8_t a = cpu->a;
+    sub8(cpu, val);
+    cpu->a = a;
+}
+
+
 int emulateCycle(CPU* cpu) {
 #ifdef GB_DOCTOR
     logState(cpu);                  // log BEFORE executing
@@ -155,6 +172,15 @@ int emulateCycle(CPU* cpu) {
             return 8;
         }
 
+         case 0x28: { 
+            int8_t offset = fetch8(cpu);
+            if(getFlag(cpu, FLAG_Z)) {
+                cpu->pc += offset;
+                return 12;
+            }
+            return 8;
+        }
+
 
         // dec8
         case 0x0D: { cpu->c = dec8(cpu, cpu->c); return 4;}
@@ -166,10 +192,10 @@ int emulateCycle(CPU* cpu) {
         case 0xEA: { memWrite(cpu->mem, fetch16(cpu), cpu->a); return 16; }
 
         // ldh a8 a
-        case 0xE0: {
-            write(cpu, 0xFF00 + fetch8(cpu), cpu->a); 
-            return 8; 
-        }
+        case 0xE0: { write(cpu, 0xFF00 + fetch8(cpu), cpu->a); return 8; }
+
+        //ldh a a8
+        case 0xF0: { cpu->a = read(cpu, 0xFF00 + fetch8(cpu)); return 8; }
 
         //CALL a16
         case 0xCD: {
@@ -192,6 +218,7 @@ int emulateCycle(CPU* cpu) {
 
         // pop
         case 0xF1: {cpu->af = pop16(cpu) & 0xFFF0; return 12; } // clear bottom lower bits of f
+        case 0xC1: { cpu->bc = pop16(cpu); return 12; }
         case 0xE1: { cpu->hl = pop16(cpu); return 12; }
 
         case 0x03: { cpu->bc++; return 8; }
@@ -200,7 +227,7 @@ int emulateCycle(CPU* cpu) {
         case 0xB1: { or8(cpu, cpu->c); return 4; }
 
 
-
+        case 0xFE: { cmp8(cpu, fetch8(cpu)); return 8; }//cp a n8
 
  //     0000    0000    0000    0000
 
