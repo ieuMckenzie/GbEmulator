@@ -80,6 +80,15 @@ static uint8_t dec8(CPU *cpu, uint8_t value) {
     return value;
 }
 
+static void or8(CPU* cpu, uint8_t val) {
+    uint8_t res = cpu->a | val;
+    cpu->a = res;
+    setFlag(cpu, FLAG_Z, res == 0);
+    setFlag(cpu, FLAG_N, false);
+    setFlag(cpu, FLAG_H, false);
+    setFlag(cpu, FLAG_C, false);
+}
+
 static void push16(CPU* cpu, uint16_t val) {
     cpu->sp -= 2;
     write(cpu, cpu->sp, val & 0xFF);
@@ -92,6 +101,8 @@ static uint16_t pop16(CPU* cpu) {
     cpu->sp += 2;
     return (uint16_t)(high<<8) | low;
 }
+
+
 
 int emulateCycle(CPU* cpu) {
 #ifdef GB_DOCTOR
@@ -175,10 +186,23 @@ int emulateCycle(CPU* cpu) {
         case 0x18: { int8_t jr = (int8_t)fetch8(cpu); cpu->pc += jr; return 12; }
 
         //push
+        case 0xF5: { push16(cpu, cpu->af); return 16; }
+        case 0xC5: { push16(cpu, cpu->bc); return 16; }
         case 0xE5: { push16(cpu, cpu->hl); return 16; }//push HL
 
         // pop
+        case 0xF1: {cpu->af = pop16(cpu) & 0xFFF0; return 12; } // clear bottom lower bits of f
         case 0xE1: { cpu->hl = pop16(cpu); return 12; }
+
+        case 0x03: { cpu->bc++; return 8; }
+        case 0x23: { cpu->hl++; return 8; }
+
+        case 0xB1: { or8(cpu, cpu->c); return 4; }
+
+
+
+
+ //     0000    0000    0000    0000
 
     default:
         fprintf(stderr, "\n\n\033[32munimplemented opcode 0x%02X at PC=%04X\033[0m\n\n\n",
