@@ -80,6 +80,11 @@ static uint8_t dec8(CPU *cpu, uint8_t value) {
     return value;
 }
 
+static void push16(CPU* cpu, uint16_t val) {
+    cpu->sp -= 2;
+    write(cpu, cpu->sp, val & 0xFF);
+    write(cpu, cpu->sp + 1, (val >> 8) & 0xFF);
+}
 
 int emulateCycle(CPU* cpu) {
 #ifdef GB_DOCTOR
@@ -97,6 +102,7 @@ int emulateCycle(CPU* cpu) {
 
         //ld r8 n8
         case 0x0E: { cpu->c = fetch8(cpu); return 8; }
+        case 0x3E: { cpu->a = fetch8(cpu); return 8; }
         
         // ld r16 n16
         case 0x01: { cpu->bc = fetch16(cpu); return 12; }
@@ -135,6 +141,25 @@ int emulateCycle(CPU* cpu) {
         // CLEAR IME
         case 0xF3: { cpu->IME = false; return 4; }
         
+        //LD [a16], A
+        case 0xEA: { memWrite(cpu->mem, fetch16(cpu), cpu->a); return 16; }
+
+        // ldh a8 a
+        case 0xE0: {
+            write(cpu, 0xFF00 + fetch8(cpu), cpu->a); 
+            return 8; 
+        }
+
+        //CALL a16
+        case 0xCD: {
+            uint16_t addr = fetch16(cpu);
+            push16(cpu, addr);
+            cpu->pc = addr;
+            return 24;
+        }
+
+      
+
     default:
         fprintf(stderr, "unimplemented opcode 0x%02X at PC=%04X\n",
                 op, (uint16_t)(cpu->pc - 1));

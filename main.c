@@ -1,6 +1,7 @@
 /*
 gcc -std=c11 -Wall -DGB_DOCTOR -o gb main.c cpu.c memory.c
-./gb ../gb-test-roms/cpu_instrs/individual/01-special.gb .././gameboy-doctor/gameboy-doctor log.txt cpu_instrs 1
+./gb ../gb-test-roms/cpu_instrs/individual/01-special.gb 
+.././gameboy-doctor/gameboy-doctor log.txt cpu_instrs 1
 */
 
 #include <stdio.h>
