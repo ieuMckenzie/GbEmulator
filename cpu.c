@@ -89,6 +89,16 @@ static void or8(CPU* cpu, uint8_t val) {
     setFlag(cpu, FLAG_C, false);
 }
 
+static void and8(CPU* cpu, uint8_t val) {
+    uint8_t res = cpu->a & val;
+    cpu->a = res;
+
+    setFlag(cpu, FLAG_Z, res == 0);
+    setFlag(cpu, FLAG_N, false);
+    setFlag(cpu, FLAG_H, true);
+    setFlag(cpu, FLAG_C, false);
+}
+
 static void push16(CPU* cpu, uint16_t val) {
     cpu->sp -= 2;
     write(cpu, cpu->sp, val & 0xFF);
@@ -103,12 +113,10 @@ static uint16_t pop16(CPU* cpu) {
 }
 
 
-
 static void sub8(CPU* cpu, uint8_t val) {
     setFlag(cpu, FLAG_H, (cpu->a & 0xF) < (val & 0xF));
     setFlag(cpu, FLAG_C, cpu->a < val);
     cpu->a = cpu->a - val;
-
     setFlag(cpu, FLAG_N, true);
     setFlag(cpu, FLAG_Z, cpu->a == 0);
 }
@@ -191,6 +199,9 @@ int emulateCycle(CPU* cpu) {
         //LD [a16], A
         case 0xEA: { memWrite(cpu->mem, fetch16(cpu), cpu->a); return 16; }
 
+        //LD A, [a16]
+        case 0xFA: { cpu->a = memRead(cpu->mem, fetch16(cpu)); return 16; }
+
         // ldh a8 a
         case 0xE0: { write(cpu, 0xFF00 + fetch8(cpu), cpu->a); return 8; }
 
@@ -226,8 +237,11 @@ int emulateCycle(CPU* cpu) {
 
         case 0xB1: { or8(cpu, cpu->c); return 4; }
 
-
+        // CP
         case 0xFE: { cmp8(cpu, fetch8(cpu)); return 8; }//cp a n8
+
+        // AND
+        case 0xE6: { and8(cpu, fetch8(cpu)); return 8; }
 
  //     0000    0000    0000    0000
 
