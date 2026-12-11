@@ -113,6 +113,9 @@ int emulateCycle(CPU* cpu) {
         // ld r8 e8
         case 0x47: { cpu->b = cpu->a; return 4; }
         case 0x78: { cpu->a = cpu->b; return 4; }
+        case 0x7C: { cpu->a = cpu->h; return 4; }
+        case 0x7D: { cpu->a = cpu->l; return 4; }
+
 
 
         case 0x2A: { cpu->a = read(cpu, cpu->hl); cpu->hl++; return 8; }
@@ -157,11 +160,10 @@ int emulateCycle(CPU* cpu) {
             cpu->pc = addr;
             return 24;
         }
-
       
 
     default:
-        fprintf(stderr, "unimplemented opcode 0x%02X at PC=%04X\n",
+        fprintf(stderr, "\n\n\033[32munimplemented opcode 0x%02X at PC=%04X\033[0m\n\n\n",
                 op, (uint16_t)(cpu->pc - 1));
         exit(1);
     }
