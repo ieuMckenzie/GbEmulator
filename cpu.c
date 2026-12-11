@@ -86,6 +86,13 @@ static void push16(CPU* cpu, uint16_t val) {
     write(cpu, cpu->sp + 1, (val >> 8) & 0xFF);
 }
 
+static uint16_t pop16(CPU* cpu) {
+    uint8_t low = read(cpu, cpu->sp);
+    uint8_t high = read(cpu, cpu->sp + 1);
+    cpu->sp += 2;
+    return (uint16_t)(high<<8) | low;
+}
+
 int emulateCycle(CPU* cpu) {
 #ifdef GB_DOCTOR
     logState(cpu);                  // log BEFORE executing
@@ -156,11 +163,22 @@ int emulateCycle(CPU* cpu) {
         //CALL a16
         case 0xCD: {
             uint16_t addr = fetch16(cpu);
-            push16(cpu, addr);
+            push16(cpu, cpu->pc);
             cpu->pc = addr;
             return 24;
         }
-      
+
+        // return
+        case 0xC9: { cpu->pc = pop16(cpu); return 16; }
+        
+        // jr 
+        case 0x18: { int8_t jr = (int8_t)fetch8(cpu); cpu->pc += jr; return 12; }
+
+        //push
+        case 0xE5: { push16(cpu, cpu->hl); return 16; }//push HL
+
+        // pop
+        case 0xE1: { cpu->hl = pop16(cpu); return 12; }
 
     default:
         fprintf(stderr, "\n\n\033[32munimplemented opcode 0x%02X at PC=%04X\033[0m\n\n\n",
