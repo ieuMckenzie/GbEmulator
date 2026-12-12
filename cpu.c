@@ -34,6 +34,7 @@ void cpuInit(CPU* cpu, Memory* mem) {
     cpu->mem = mem;
 }
 
+/* ------- FLAGS ---------*/
 void setFlag(CPU* cpu, uint8_t flag, bool set) {
     if (set) {
         cpu->f |= flag;
@@ -45,6 +46,8 @@ bool getFlag(CPU* cpu, uint8_t flag) {
     return (cpu->f & flag) != 0;
 }
 
+
+/* ------- Fetch ---------*/
 static uint8_t fetch8(CPU* c) {
     return memRead(c->mem, c->pc++);
 }
@@ -55,6 +58,8 @@ static uint16_t fetch16(CPU* c) {
     return (uint16_t)(hi << 8) | lo;
 }
 
+
+/*----- READ & WRITE -------*/
 static uint8_t read(CPU* cpu, uint16_t adder) {
     return memRead(cpu->mem, adder);
 }
@@ -63,6 +68,7 @@ static uint8_t read(CPU* cpu, uint16_t adder) {
 static void write(CPU* cpu, uint16_t adder, uint8_t val) {
     memWrite(cpu->mem, adder, val);
 }
+
 
 static uint8_t inc8(CPU* cpu, uint8_t value) {
     setFlag(cpu, FLAG_H, (value & 0xF) == 0xF);
@@ -82,6 +88,15 @@ static uint8_t dec8(CPU *cpu, uint8_t value) {
 
 static void or8(CPU* cpu, uint8_t val) {
     uint8_t res = cpu->a | val;
+    cpu->a = res;
+    setFlag(cpu, FLAG_Z, res == 0);
+    setFlag(cpu, FLAG_N, false);
+    setFlag(cpu, FLAG_H, false);
+    setFlag(cpu, FLAG_C, false);
+}
+
+static void xor8(CPU* cpu, uint8_t val) {
+    uint8_t res = cpu->a ^ val;
     cpu->a = res;
     setFlag(cpu, FLAG_Z, res == 0);
     setFlag(cpu, FLAG_N, false);
@@ -121,6 +136,15 @@ static void sub8(CPU* cpu, uint8_t val) {
     setFlag(cpu, FLAG_Z, cpu->a == 0);
 }
 
+static void add8(CPU* cpu, uint8_t val) {
+    uint16_t res = cpu->a + val;
+    setFlag(cpu, FLAG_H, ((cpu->a & 0xF) + (val & 0xF)) > 0xF);
+    setFlag(cpu, FLAG_C, (res > 0xFF));
+    cpu->a = (uint8_t)res;
+    setFlag(cpu, FLAG_N, false);
+    setFlag(cpu, FLAG_Z, cpu->a == 0);
+}
+
 
 static void cmp8(CPU* cpu, uint8_t val) {
     uint8_t a = cpu->a;
@@ -144,8 +168,10 @@ int emulateCycle(CPU* cpu) {
         case 0xC3: { cpu->pc = fetch16(cpu); break; }
 
         //ld r8 n8
-        case 0x0E: { cpu->c = fetch8(cpu); return 8; }
         case 0x3E: { cpu->a = fetch8(cpu); return 8; }
+        case 0x06: { cpu->b = fetch8(cpu); return 8; }
+        case 0x0E: { cpu->c = fetch8(cpu); return 8; }
+
         
         // ld r16 n16
         case 0x01: { cpu->bc = fetch16(cpu); return 12; }
@@ -169,6 +195,13 @@ int emulateCycle(CPU* cpu) {
         // INC r8
         case 0x14: { cpu->d = inc8(cpu, cpu->d); return 4;}
         case 0x1C: { cpu->e = inc8(cpu, cpu->e); return 4; } 
+        case 0x24: { cpu->h = inc8(cpu, cpu->h); return 4;}
+        case 0x2C: { cpu->l = inc8(cpu, cpu->l); return 4; } 
+
+        // inc r16
+        case 0x13: { cpu->de++; return 8; } 
+
+
 
         // nz e8: nz == execute if z is not set
         case 0x20: { 
@@ -190,23 +223,31 @@ int emulateCycle(CPU* cpu) {
         }
 
 
-        // dec8
-        case 0x0D: { cpu->c = dec8(cpu, cpu->c); return 4;}
+ 
 
         // CLEAR IME
         case 0xF3: { cpu->IME = false; return 4; }
         
+        //ld [hli] a
+        case 0x22: { memWrite(cpu->mem, cpu->hl, cpu->a); cpu->hl++; return 8; }
+
+
         //LD [a16], A
         case 0xEA: { memWrite(cpu->mem, fetch16(cpu), cpu->a); return 16; }
 
         //LD A, [a16]
         case 0xFA: { cpu->a = memRead(cpu->mem, fetch16(cpu)); return 16; }
 
+        //LD A, [r16]
+        case 0x1A: { cpu->a = memRead(cpu->mem, cpu->de); return 8; }
+
         // ldh a8 a
         case 0xE0: { write(cpu, 0xFF00 + fetch8(cpu), cpu->a); return 8; }
 
         //ldh a a8
         case 0xF0: { cpu->a = read(cpu, 0xFF00 + fetch8(cpu)); return 8; }
+
+
 
         //CALL a16
         case 0xCD: {
@@ -235,13 +276,42 @@ int emulateCycle(CPU* cpu) {
         case 0x03: { cpu->bc++; return 8; }
         case 0x23: { cpu->hl++; return 8; }
 
+               // dec8
+        case 0x05: { cpu->b = dec8(cpu, cpu->b); return 4;}
+        case 0x0D: { cpu->c = dec8(cpu, cpu->c); return 4;}
+
+        case 0xC6: { add8(cpu, fetch8(cpu)); return 8;}
+
+        // or
         case 0xB1: { or8(cpu, cpu->c); return 4; }
+
+        // xor
+        case 0xA9: { xor8(cpu, cpu->c); return 4; }
+
 
         // CP
         case 0xFE: { cmp8(cpu, fetch8(cpu)); return 8; }//cp a n8
 
         // AND
         case 0xE6: { and8(cpu, fetch8(cpu)); return 8; }
+
+        case 0xC4: {             
+            int8_t offset = fetch16(cpu);
+            if(!getFlag(cpu, FLAG_Z)) {
+                push16(cpu, cpu->pc);
+                cpu->pc += offset;
+                return 24;
+            }
+            return 12;
+        }
+
+
+        //ld [hl] a
+        case 0x77: { memWrite(cpu->mem, cpu->hl , cpu->a); return 8; }
+
+
+
+        //LD B, n8
 
  //     0000    0000    0000    0000
 
